@@ -218,11 +218,13 @@ class Sprite {
 
         const allNames = this.runtime.targets.map(t => t.sprite.name);
         newSprite.name = StringUtil.unusedName(this.name, allNames);
+        // A copy is a new sprite with new costumes: fresh keys, never the source's.
+        newSprite.key = newId('sprite');
 
         const assetPromises = [];
 
         newSprite.costumes = this.costumes_.map(costume => {
-            const newCostume = Object.assign({}, costume);
+            const newCostume = Object.assign({}, costume, {key: newId('costume')});
             assetPromises.push(loadCostumeFromAsset(newCostume, this.runtime));
             return newCostume;
         });

@@ -28,7 +28,7 @@ require('canvas-toBlob');
 const {exportCostume} = require('./serialization/tw-costume-import-export');
 const Base64Util = require('./util/base64-util');
 const Sampler = require('./engine/tw-sampler.js');
-const {ensureKeys} = require('./util/ids');
+const {ensureKeys, newId} = require('./util/ids');
 
 const RESERVED_NAMES = ['_mouse_', '_stage_', '_edge_', '_myself_', '_random_'];
 
@@ -998,7 +998,8 @@ class VirtualMachine extends EventEmitter {
      */
     duplicateCostume (costumeIndex) {
         const originalCostume = this.editingTarget.getCostumes()[costumeIndex];
-        const clone = Object.assign({}, originalCostume);
+        // The copy is a new costume: its own key, never the source's.
+        const clone = Object.assign({}, originalCostume, {key: newId('costume')});
         const md5ext = `${clone.assetId}.${clone.dataFormat}`;
         return loadCostume(md5ext, clone, this.runtime).then(() => {
             this.editingTarget.addCostume(clone, costumeIndex + 1);
@@ -1646,7 +1647,8 @@ class VirtualMachine extends EventEmitter {
      */
     shareCostumeToTarget (costumeIndex, targetId) {
         const originalCostume = this.editingTarget.getCostumes()[costumeIndex];
-        const clone = Object.assign({}, originalCostume);
+        // The copy is a new costume: its own key, never the source's.
+        const clone = Object.assign({}, originalCostume, {key: newId('costume')});
         const md5ext = `${clone.assetId}.${clone.dataFormat}`;
         return loadCostume(md5ext, clone, this.runtime).then(() => {
             const target = this.runtime.getTargetById(targetId);
