@@ -1074,7 +1074,7 @@ const parseScratchAssets = function (object, runtime, zip) {
             rotationCenterY: costumeSource.rotationCenterY
         };
         // The key is kept when the file has one; ensureKeys (installTargets) mints for the rest.
-        if (isKey(costumeSource.key)) costume.key = costumeSource.key;
+        if (isKey(costumeSource.key, 'costume')) costume.key = costumeSource.key;
         const dataFormat =
             costumeSource.dataFormat ||
             (costumeSource.assetType && costumeSource.assetType.runtimeFormat) || // older format
@@ -1196,7 +1196,7 @@ const parseScratchObject = function (object, runtime, extensions, zip, assets) {
     if (Object.prototype.hasOwnProperty.call(object, 'name')) {
         sprite.name = object.name;
     }
-    if (isKey(object.key)) sprite.key = object.key;
+    if (isKey(object.key, 'sprite')) sprite.key = object.key;
     if (Object.prototype.hasOwnProperty.call(object, 'blocks')) {
         deserializeBlocks(object.blocks);
         // Take a second pass to create objects and add extensions

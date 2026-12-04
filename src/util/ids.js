@@ -32,34 +32,68 @@ const newId = kind => {
     return prefix + randomHex(16);
 };
 
-/**
- * @param {*} key A key read from a file or an object.
- * @returns {boolean} True when it is a usable key (a non-empty string).
- */
-const isKey = key => typeof key === 'string' && key.length > 0;
+const KEY_SHAPE = {sprite: /^s_[0-9a-f]{16}(~\d+)*$/, costume: /^c_[0-9a-f]{16}(~\d+)*$/};
 
 /**
- * Take `key` into `used`; when it is already there, return `<key>~2`, `<key>~3`... (the first free one).
- * @param {string} key Wanted key.
- * @param {Set<string>} used Keys taken so far, updated.
- * @returns {string} The key to use.
+ * The one definition of a usable key: what newId makes (`s_`/`c_` + 16 hex), plus the `~<n>` suffixes that numbering
+ * a duplicate while loading a whole file adds. Anything else (a library item id, a uuid, a name) is not a key, so it
+ * is never kept, and the game's keys cannot be set from outside by a library id that is the same for every copy.
+ * @param {*} key A key read from a file or an object.
+ * @param {'sprite'|'costume'} kind What the key is for.
+ * @returns {boolean} True when it has the shape of a key of that kind.
  */
-const claim = (key, used) => {
-    let chosen = key;
-    for (let n = 2; used.has(chosen); n++) chosen = `${key}~${n}`;
-    used.add(chosen);
-    return chosen;
+const isKey = (key, kind) => typeof key === 'string' && !!KEY_SHAPE[kind] && KEY_SHAPE[kind].test(key);
+
+/**
+ * Take `key` into `used` and return it, or when it is taken (or no key) the replacement that `dupe` says.
+ * The one dedup rule, in two passes over `keys` (the wanted keys, in order, `undefined` for none):
+ *   1. every valid key that is not taken yet keeps its place: the first of each key, and a legit `x~2` owner, win;
+ *   2. only then the rest are numbered, in order: `<key>~2`, `<key>~3`, the first free one (whole file load), or
+ *      given a fresh random key (anything else), and a missing or invalid key is given a fresh random key.
+ * The platform's withKeys must give the same answers: test/fixtures/sprite-ids/dedup-cases.json in the editor repo.
+ * @param {Array.<?string>} keys Wanted keys, in order.
+ * @param {Set<string>} used Keys taken so far, updated.
+ * @param {'sprite'|'costume'} kind What the keys are for.
+ * @param {boolean} numberDuplicates True: a duplicate becomes `<key>~n`; false: it gets a new random key.
+ * @returns {Array.<string>} The key to use for each entry.
+ */
+const dedupe = (keys, used, kind, numberDuplicates) => {
+    const result = keys.map(key => {
+        if (isKey(key, kind) && !used.has(key)) {
+            used.add(key);
+            return key;
+        }
+        return null;
+    });
+    return result.map((chosen, i) => {
+        if (chosen !== null) return chosen;
+        const key = keys[i];
+        if (numberDuplicates && isKey(key, kind)) {
+            for (let n = 2; ; n++) {
+                if (!used.has(`${key}~${n}`)) {
+                    used.add(`${key}~${n}`);
+                    return `${key}~${n}`;
+                }
+            }
+        }
+        let fresh = newId(kind);
+        while (used.has(fresh)) fresh = newId(kind);
+        used.add(fresh);
+        return fresh;
+    });
 };
 
 /**
  * Give every sprite and costume in `targets` a key that is unique in the whole game.
- * Missing -> minted. Equal to an earlier one (or a non-stage with the reserved stage key) -> reminted as
- * `<key>~2`, `<key>~3`, by target order then costume order, so the same file always gives the same keys.
- * The game is the targets already in the runtime plus these.
+ * Missing or not of the key shape -> minted. Equal to an earlier one (or a non-stage with the reserved stage key)
+ * -> when the whole file is loaded, `<key>~2`, `<key>~3` by target order then costume order, so the same file always
+ * gives the same keys; when one sprite is added to a running game, a fresh random key (so deleting it and
+ * importing it again never gives the same key back). The game is the targets already in the runtime plus these.
  * @param {Array.<RenderedTarget>} targets Targets about to be installed (falsy entries are skipped).
  * @param {Runtime} runtime The runtime they are installed into.
+ * @param {boolean} wholeProject True when `targets` are a whole file, false for a sprite added to a game.
  */
-const ensureKeys = (targets, runtime) => {
+const ensureKeys = (targets, runtime, wholeProject) => {
     const incoming = targets.filter(t => t && t.sprite);
     const mine = new Set(incoming);
     const spriteKeys = new Set([STAGE_KEY]);
@@ -69,23 +103,25 @@ const ensureKeys = (targets, runtime) => {
         for (const t of runtime.targets) {
             if (mine.has(t) || !t.sprite || seen.has(t.sprite)) continue;
             seen.add(t.sprite);
-            if (isKey(t.sprite.key)) spriteKeys.add(t.sprite.key);
+            if (isKey(t.sprite.key, 'sprite')) spriteKeys.add(t.sprite.key);
             for (const c of t.sprite.costumes) {
-                if (isKey(c.key)) costumeKeys.add(c.key);
+                if (isKey(c.key, 'costume')) costumeKeys.add(c.key);
             }
         }
     }
+    const sprites = incoming.filter(t => !t.isStage);
     for (const t of incoming) {
-        const sprite = t.sprite;
-        if (t.isStage) {
-            sprite.key = STAGE_KEY;
-        } else {
-            sprite.key = claim(isKey(sprite.key) ? sprite.key : newId('sprite'), spriteKeys);
-        }
-        for (const c of sprite.costumes) {
-            c.key = claim(isKey(c.key) ? c.key : newId('costume'), costumeKeys);
-        }
+        if (t.isStage) t.sprite.key = STAGE_KEY;
     }
+    const chosen = dedupe(sprites.map(t => t.sprite.key), spriteKeys, 'sprite', !!wholeProject);
+    sprites.forEach((t, i) => {
+        t.sprite.key = chosen[i];
+    });
+    const costumes = [].concat(...incoming.map(t => t.sprite.costumes));
+    const costumeChosen = dedupe(costumes.map(c => c.key), costumeKeys, 'costume', !!wholeProject);
+    costumes.forEach((c, i) => {
+        c.key = costumeChosen[i];
+    });
 };
 
-module.exports = {STAGE_KEY, newId, isKey, ensureKeys};
+module.exports = {STAGE_KEY, newId, isKey, dedupe, ensureKeys};

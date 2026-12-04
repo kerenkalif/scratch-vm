@@ -95,7 +95,7 @@ class Sprite {
         }
         const usedNames = this.costumes_.map(costume => costume.name);
         costumeObject.name = StringUtil.unusedName(costumeObject.name, usedNames);
-        if (!isKey(costumeObject.key)) costumeObject.key = newId('costume');
+        if (!isKey(costumeObject.key, 'costume')) costumeObject.key = newId('costume');
         this.costumes_.splice(index, 0, costumeObject);
     }
 

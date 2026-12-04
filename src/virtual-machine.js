@@ -822,10 +822,10 @@ class VirtualMachine extends EventEmitter {
 
         targets = targets.filter(target => !!target);
 
-        // The one gate for keys: every path that brings targets in comes through here.
-        ensureKeys(targets, this.runtime);
-
         return this._loadExtensions(extensions.extensionIDs, extensions.extensionURLs).then(() => {
+            // The one gate for keys: every path that brings targets in comes through here. It runs in the same
+            // synchronous step as addTarget, so two sprites added at once see each other's keys.
+            ensureKeys(targets, this.runtime, wholeProject);
             targets.forEach(target => {
                 this.runtime.addTarget(target);
                 (/** @type RenderedTarget */ target).updateAllDrawableProperties();
