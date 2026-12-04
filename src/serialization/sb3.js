@@ -600,7 +600,7 @@ const serializeTarget = function (target, extensions) {
         obj.rotationStyle = target.rotationStyle;
     }
 
-    if (target.sprite && target.sprite.key) obj.key = target.sprite.key;
+    if (target.key) obj.key = target.key;
 
     // Add found extensions to the extensions object
     targetExtensions.forEach(extensionId => {

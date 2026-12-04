@@ -1059,6 +1059,7 @@ class RenderedTarget extends Target {
         return {
             id: this.id,
             name: this.getName(),
+            key: this.sprite ? this.sprite.key : null,
             isStage: this.isStage,
             x: this.x,
             y: this.y,
