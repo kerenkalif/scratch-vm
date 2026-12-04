@@ -5,6 +5,7 @@ const {loadCostumeFromAsset} = require('../import/load-costume');
 const newBlockIds = require('../util/new-block-ids');
 const StringUtil = require('../util/string-util');
 const StageLayering = require('../engine/stage-layering');
+const {newId, isKey} = require('../util/ids');
 
 class Sprite {
     /**
@@ -27,6 +28,12 @@ class Sprite {
          * @type {string}
          */
         this.name = '';
+        /**
+         * Stable key of this sprite (and all clones), saved in the project file. Set by a load or by
+         * ensureKeys (util/ids.js); null until then.
+         * @type {?string}
+         */
+        this.key = null;
         /**
          * List of costumes for this sprite.
          * Each entry is an object, e.g.,
@@ -88,6 +95,7 @@ class Sprite {
         }
         const usedNames = this.costumes_.map(costume => costume.name);
         costumeObject.name = StringUtil.unusedName(costumeObject.name, usedNames);
+        if (!isKey(costumeObject.key)) costumeObject.key = newId('costume');
         this.costumes_.splice(index, 0, costumeObject);
     }
 

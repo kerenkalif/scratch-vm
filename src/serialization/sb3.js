@@ -13,6 +13,7 @@ const MonitorRecord = require('../engine/monitor-record');
 const StageLayering = require('../engine/stage-layering');
 const log = require('../util/log');
 const uid = require('../util/uid');
+const {isKey} = require('../util/ids');
 const MathUtil = require('../util/math-util');
 const StringUtil = require('../util/string-util');
 const VariableUtil = require('../util/variable-util');
@@ -454,6 +455,8 @@ const serializeCostume = function (costume) {
     obj.rotationCenterX = costumeToSerialize.rotationCenterX;
     obj.rotationCenterY = costumeToSerialize.rotationCenterY;
 
+    if (costume.key) obj.key = costume.key;
+
     return obj;
 };
 
@@ -596,6 +599,8 @@ const serializeTarget = function (target, extensions) {
         obj.draggable = target.draggable;
         obj.rotationStyle = target.rotationStyle;
     }
+
+    if (target.sprite && target.sprite.key) obj.key = target.sprite.key;
 
     // Add found extensions to the extensions object
     targetExtensions.forEach(extensionId => {
@@ -1068,6 +1073,8 @@ const parseScratchAssets = function (object, runtime, zip) {
             rotationCenterX: costumeSource.rotationCenterX,
             rotationCenterY: costumeSource.rotationCenterY
         };
+        // The key is kept when the file has one; ensureKeys (installTargets) mints for the rest.
+        if (isKey(costumeSource.key)) costume.key = costumeSource.key;
         const dataFormat =
             costumeSource.dataFormat ||
             (costumeSource.assetType && costumeSource.assetType.runtimeFormat) || // older format
@@ -1189,6 +1196,7 @@ const parseScratchObject = function (object, runtime, extensions, zip, assets) {
     if (Object.prototype.hasOwnProperty.call(object, 'name')) {
         sprite.name = object.name;
     }
+    if (isKey(object.key)) sprite.key = object.key;
     if (Object.prototype.hasOwnProperty.call(object, 'blocks')) {
         deserializeBlocks(object.blocks);
         // Take a second pass to create objects and add extensions

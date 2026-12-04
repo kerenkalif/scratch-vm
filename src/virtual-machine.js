@@ -28,6 +28,7 @@ require('canvas-toBlob');
 const {exportCostume} = require('./serialization/tw-costume-import-export');
 const Base64Util = require('./util/base64-util');
 const Sampler = require('./engine/tw-sampler.js');
+const {ensureKeys} = require('./util/ids');
 
 const RESERVED_NAMES = ['_mouse_', '_stage_', '_edge_', '_myself_', '_random_'];
 
@@ -820,6 +821,9 @@ class VirtualMachine extends EventEmitter {
         }
 
         targets = targets.filter(target => !!target);
+
+        // The one gate for keys: every path that brings targets in comes through here.
+        ensureKeys(targets, this.runtime);
 
         return this._loadExtensions(extensions.extensionIDs, extensions.extensionURLs).then(() => {
             targets.forEach(target => {
